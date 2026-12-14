@@ -1,0 +1,63 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: platform-alerts, namespace: monitoring}
+spec:
+  groups:
+    - name: availability
+      rules:
+        - alert: ServiceUnavailable
+          expr: kube_deployment_status_replicas_available{namespace="apps"} == 0
+          for: 1m
+          labels: {severity: critical}
+          annotations:
+            summary: "{{ $labels.deployment }} has no available replicas"
+            runbook: "kubectl -n apps describe deploy/{{ $labels.deployment }}; kubectl -n apps logs deploy/{{ $labels.deployment }}"
+        - alert: DatastoreUnavailable
+          expr: kube_statefulset_status_replicas_ready{namespace="data"} == 0
+          for: 1m
+          labels: {severity: critical}
+          annotations:
+            summary: "{{ $labels.statefulset }} is not ready"
+        - alert: HighErrorRate
+          expr: |
+            sum by (service) (rate(http_requests_total{status=~"5..",path!="/readyz"}[5m]))
+              / sum by (service) (rate(http_requests_total{path!="/readyz"}[5m])) > 0.05
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.service }} 5xx ratio above 5%"
+        - alert: TaskQueueBacklog
+          expr: rabbitmq_queue_messages{queue="tasks"} > 50
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: "Task queue has a backlog; check worker-service"
+        - alert: DeadLetteredTasks
+          expr: rabbitmq_queue_messages{queue="tasks.dead"} > 0
+          for: 1m
+          labels: {severity: warning}
+          annotations:
+            summary: "Messages are in the dead-letter queue"
+    - name: resources
+      rules:
+        - alert: HighMemoryUsage
+          expr: |
+            max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~"apps|data",container!=""})
+              / max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace=~"apps|data",resource="memory"}) > 0.85
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.pod }} memory above 85% of its limit"
+        - alert: HighCpuUsage
+          expr: |
+            sum by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{namespace=~"apps|data",container!=""}[5m]))
+              / max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace=~"apps|data",resource="cpu"}) > 0.85
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.pod }} CPU above 85% of its limit"
+        - alert: PodRestartingOften
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"apps|data"}[10m]) > 3
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.pod }} is restarting repeatedly"

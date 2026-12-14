@@ -1,0 +1,17 @@
+replicaCount: 1
+image: {repository: platform/worker-service, tag: "1.0.0", pullPolicy: IfNotPresent}
+config:
+  DB_HOST: postgresql.data.svc.cluster.local
+  DB_NAME: platform
+  DB_USER: worker_service
+  MQ_HOST: rabbitmq.data.svc.cluster.local
+  MQ_USER: worker
+  MQ_QUEUE: tasks
+secretFiles:
+  - {env: DB_PASSWORD, secretName: worker-secrets, key: db-password}
+  - {env: MQ_PASSWORD, secretName: worker-secrets, key: mq-password}
+rbac:
+  rules: []
+resources:
+  requests: {cpu: 50m, memory: 96Mi}
+  limits: {cpu: 500m, memory: 192Mi}

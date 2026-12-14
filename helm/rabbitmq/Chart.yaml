@@ -1,0 +1,6 @@
+apiVersion: v2
+name: rabbitmq
+description: Single-node RabbitMQ on the official image with a restricted security context
+type: application
+version: 0.1.0
+appVersion: "4.3"

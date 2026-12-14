@@ -1,0 +1,5 @@
+apiVersion: v2
+name: common-lib
+description: Shared templates so the three service charts stay identical in structure and security.
+type: library
+version: 0.1.0

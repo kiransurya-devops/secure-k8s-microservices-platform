@@ -1,0 +1,91 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    runs-on: ubuntu-24.04
+    container: python:3.13-slim
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install
+        run: |
+          pip install --require-hashes -r services/api-service/requirements.txt
+          pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest
+      - run: bandit -c pyproject.toml -r services
+      - name: Dependency audit
+        run: |
+          for s in auth api worker; do
+            pip-audit --require-hashes --disable-pip -r "services/$s-service/requirements.txt"
+          done
+
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: {fetch-depth: 0}
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --redact
+
+  infrastructure:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Terraform format and validate
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w hashicorp/terraform:1.14 fmt -check -recursive terraform
+          for d in cluster platform; do
+            docker run --rm -v "$PWD:/w" -w "/w/terraform/$d" --entrypoint sh hashicorp/terraform:1.14 \
+              -c 'terraform init -backend=false && terraform validate'
+          done
+      - name: Dockerfile lint
+        run: |
+          for f in services/*/Dockerfile images/*/Dockerfile; do
+            docker run --rm -i hadolint/hadolint:v2.12.0-alpine hadolint --ignore DL3018 - < "$f"
+          done
+      - name: Helm lint and schema validation
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w --entrypoint sh alpine/helm:3.19.0 -c '
+            set -e; mkdir -p rendered
+            for c in auth-service api-service worker-service; do helm dependency update "helm/$c" >/dev/null; done
+            for c in auth-service api-service worker-service postgresql rabbitmq; do
+              helm lint "helm/$c"; helm template "$c" "helm/$c" > "rendered/$c.yaml"
+            done'
+          docker run --rm -v "$PWD:/w" -w /w ghcr.io/yannh/kubeconform:v0.6.7 \
+            -strict -summary -ignore-missing-schemas rendered k8s/network-policies.yaml k8s/rbac.yaml
+      - name: Misconfiguration scan
+        run: |
+          docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.77.0 config --severity HIGH,CRITICAL --exit-code 1 /src
+
+  images:
+    needs: [code, secrets, infrastructure]
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        service: [auth-service, api-service, worker-service]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: docker build --pull -f "services/${{ matrix.service }}/Dockerfile" -t app:ci services
+      - name: Image scan (fail on fixable HIGH and CRITICAL)
+        run: |
+          docker save app:ci -o image.tar
+          docker run --rm -v "$PWD:/scan:ro" aquasec/trivy:0.77.0 image --input /scan/image.tar \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+
+  datastore-image:
+    needs: [secrets, infrastructure]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: docker build --pull -t db:ci images/postgresql
+      - name: Image scan (fail on fixable HIGH and CRITICAL)
+        run: |
+          docker save db:ci -o image.tar
+          docker run --rm -v "$PWD:/scan:ro" aquasec/trivy:0.77.0 image --input /scan/image.tar \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1

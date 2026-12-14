@@ -1,0 +1,14 @@
+.local/
+reports/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+**/charts/*.tgz
+*.pem
+*.key
+*.env
+rendered/

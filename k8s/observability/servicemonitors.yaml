@@ -1,0 +1,15 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: platform-services, namespace: monitoring}
+spec:
+  namespaceSelector: {matchNames: [apps]}
+  selector: {matchLabels: {app.kubernetes.io/part-of: platform}}
+  endpoints: [{port: metrics, interval: 15s}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: rabbitmq, namespace: monitoring}
+spec:
+  namespaceSelector: {matchNames: [data]}
+  selector: {matchLabels: {app.kubernetes.io/name: rabbitmq}}
+  endpoints: [{port: metrics, interval: 15s}]

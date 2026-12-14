@@ -1,0 +1,12 @@
+replicaCount: 2
+image: {repository: platform/auth-service, tag: "1.0.0", pullPolicy: IfNotPresent}
+config:
+  SESSION_TTL_MINUTES: "15"
+secretFiles:
+  - {env: USERS, secretName: auth-secrets, key: users.json}
+  - {env: JWT_PRIVATE_KEY, secretName: auth-secrets, key: jwt.key}
+rbac:
+  rules: []  # no Kubernetes API access needed
+resources:
+  requests: {cpu: 50m, memory: 96Mi}
+  limits: {cpu: 500m, memory: 192Mi}

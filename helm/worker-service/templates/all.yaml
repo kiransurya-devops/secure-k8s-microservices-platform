@@ -1,0 +1,11 @@
+{{ include "common.serviceaccount" . }}
+---
+{{ include "common.rbac" . }}
+---
+{{ include "common.configmap" . }}
+---
+{{ include "common.deployment" . }}
+---
+{{ include "common.service" . }}
+---
+{{ include "common.pdb" . }}

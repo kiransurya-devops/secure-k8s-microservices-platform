@@ -1,0 +1,7 @@
+image: {repository: rabbitmq, tag: 4.3-management-alpine, pullPolicy: IfNotPresent}
+existingSecret: rabbitmq-secrets  # key: definitions.json (users, permissions, queues)
+persistence: {size: 1Gi}
+readOnlyRootFilesystem: true
+resources:
+  requests: {cpu: 100m, memory: 256Mi}
+  limits: {cpu: "1", memory: 512Mi}
