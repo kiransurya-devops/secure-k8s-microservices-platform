@@ -31,6 +31,9 @@ connects. B105: the string `bearer` is a token type, not a password.
 The CRITICAL was CVE-2025-68121 (Go `crypto/tls`). The official image ran `gosu` only when started as
 root, which never happens here. Reports are in `docs/scan-results/`.
 
+One documented exception is in `.trivyignore.yaml`: KSV-0109 on the rendered PostgreSQL ConfigMap matched
+the word `PASSWORD` in the init script, which only references a value read from a Secret at run time.
+
 ## Controls implemented
 
 | Area | Control | Where | Evidence |

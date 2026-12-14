@@ -1,0 +1,7 @@
+misconfigurations:
+  - id: KSV-0109
+    paths:
+      - "rendered/postgresql.yaml"
+    statement: >-
+      False positive. The init script contains "PASSWORD :'api_pw'", a psql variable filled at
+      run time from a mounted Kubernetes Secret. The ConfigMap holds no password.

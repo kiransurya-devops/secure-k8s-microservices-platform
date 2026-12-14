@@ -61,7 +61,7 @@ jobs:
             -strict -summary -ignore-missing-schemas rendered k8s/network-policies.yaml k8s/rbac.yaml
       - name: Misconfiguration scan
         run: |
-          docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.77.0 config --severity HIGH,CRITICAL --exit-code 1 /src
+          docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.77.0 config --severity HIGH,CRITICAL --exit-code 1 --ignorefile /src/.trivyignore.yaml /src
 
   images:
     needs: [code, secrets, infrastructure]
